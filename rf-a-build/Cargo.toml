@@ -7,8 +7,10 @@ name = "rf-a-build"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.90"
-license = "BSD-3-Clause"
 description = "RF-A build script helpers"
+readme = "README.md"
+repository = "https://git.trustedfirmware.org/RF-A/rusted-firmware-a.git"
+license = "BSD-3-Clause"
 
 [lints.clippy]
 missing_safety_doc = "deny"

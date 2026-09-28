@@ -34,7 +34,7 @@ fn setup_linker(builder: &dyn Builder) {
 
     let linker_script_path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("src")
-        .join("bl31.ld");
+        .join("rf-a.ld");
     add_linker_script(&linker_script_path);
 }
 
