@@ -403,7 +403,6 @@ dependencies = [
  "num_enum",
  "pastey",
  "percore",
- "rf-a-build",
  "spin 0.12.3",
  "uuid",
  "zerocopy",

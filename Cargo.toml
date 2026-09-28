@@ -17,7 +17,12 @@ name = "rf-a-core"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.90"
+description = "Core library for Rusted Firmware-A, a reference implementation of Arm EL3 runtime firmware"
+readme = "README.md"
+repository = "https://git.trustedfirmware.org/RF-A/rusted-firmware-a.git"
 license = "BSD-3-Clause"
+keywords = ["arm", "aarch64", "firmware", "el3", "trusted-firmware"]
+categories = ["embedded", "hardware-support", "no-std", "no-std::no-alloc"]
 
 [profile.dev]
 opt-level = "s"
@@ -56,9 +61,6 @@ spin = { version = "0.12.3", default-features = false, features = [
 ] }
 uuid = { version = "1.29.0", default-features = false }
 zerocopy = { version = "0.8.66", features = ["derive"] }
-
-[build-dependencies]
-rf-a-build = { version = "0.1.0", path = "rf-a-build" }
 
 [dev-dependencies]
 arm-gic = { version = "0.11.0", features = ["fakes"] }

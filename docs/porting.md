@@ -16,10 +16,10 @@ In the `Cargo.toml` of your new crate, add dependencies on the RF-A core crates:
 
 ```toml
 [dependencies]
-rf-a-core = "0.3"
+rf-a-core = "0.1.0"
 
 [build-dependencies]
-rf-a-build = "0.3"
+rf-a-build = "0.1.0"
 ```
 
 If you want to use an unreleased version of the RF-A core or have local changes, you can use a path
