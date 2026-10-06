@@ -33,8 +33,9 @@ use log::{error, info};
 use smccc::{arch::error::NOT_SUPPORTED, psci, smc64};
 
 use crate::{
+    framework::{TestResult, expect::expect_eq},
     platform::{Platform, PlatformImpl, RMM_IDMAP},
-    rmm::{RMM_BOOT_COMPLETE, RMM_RMI_REQ_COMPLETE, RmmCommandReturnCode},
+    rmm::{RMM_BOOT_COMPLETE, RMM_RESERVE_MEMORY, RMM_RMI_REQ_COMPLETE, RmmCommandReturnCode},
     secondary::secondary_entry,
     util::current_el,
 };
@@ -248,6 +249,23 @@ fn rmi_granule_range_delegate(base_pa: u64, top_pa: u64, func_id: u32) -> [u64; 
     ret
 }
 
+fn test_reserve_memory() -> TestResult {
+    let mut args = [0; 17];
+    let size = 4096;
+    let alignment = 0x10;
+    args[0] = size;
+    args[1] = alignment << 56;
+
+    let ret = smc64(RMM_RESERVE_MEMORY, args);
+    expect_eq!(ret[0], u64::from(RmmCommandReturnCode::Ok));
+    expect!(ret[1] != 0);
+    expect!(ret[1].is_multiple_of(1 << alignment));
+
+    info!("RMM_RESERVE_MEMORY reserved {size} bytes at {:#x}", ret[1]);
+
+    Ok(())
+}
+
 fn validate_coldboot_args(pe_idx: u64, version: u64, core_count: u64, shared_buffer_addr: u64) {
     if pe_idx >= core_count {
         complete_boot(RmmBootReturn::CpuIdOutOfRange, &[]);
@@ -347,6 +365,12 @@ fn rmm_main(pe_idx: u64, version: u64, core_count: u64, shared_buffer_addr: u64)
     if manifest_version.major != SUPPORTED_RMM_MANIFEST_VERSION.major {
         error!("Unsupported manifest version: 0x{manifest_version:x?}");
         complete_boot(RmmBootReturn::ManifestVersionNotSupported, &[]);
+        unreachable!()
+    }
+
+    if test_reserve_memory().is_err() {
+        error!("RMM_RESERVE_MEMORY boot check failed");
+        complete_boot(RmmBootReturn::Unknown, &[]);
         unreachable!()
     }
 

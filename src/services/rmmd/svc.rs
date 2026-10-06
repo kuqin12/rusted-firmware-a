@@ -7,9 +7,9 @@
 // This module contains definitions for the RMM-EL3 interface, which are not yet all used by RF-A.
 #![allow(dead_code)]
 
-use num_enum::TryFromPrimitive;
-
 use crate::smccc::{SetFrom, SmcReturn};
+use bitflags::bitflags;
+use num_enum::TryFromPrimitive;
 
 /// A function ID or parameter value was invalid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,8 @@ pub enum Error {
     InvalidEl3TokenSignOpcode(u64),
     /// The RMM_MEC_REFRESH reason was not recognised.
     InvalidMecRefreshReason(u64),
+    /// ABI has must-be-zero flags set
+    InvalidFlags,
 }
 
 /// The status returned by an RMM command.
@@ -107,7 +109,7 @@ impl From<u64> for StreamSelector {
 #[derive(Debug, Clone, PartialEq, Eq, TryFromPrimitive)]
 #[num_enum(error_type(name = Error, constructor = Error::UnrecognisedFunctionId))]
 #[repr(u32)]
-enum RmmFuncId {
+pub(super) enum RmmFuncId {
     RmiReqComplete = 0xC400_018F,
     GtsiDelegate = 0xC400_01B0,
     GtsiUndelegate = 0xC400_01B1,
@@ -319,12 +321,55 @@ impl RmmCall {
                 ecam_address: regs[1],
                 rp_id: regs[2],
             },
-            RmmFuncId::ReserveMemory => Self::ReserveMemory {
-                size: regs[1] as usize,
-                alignment: (regs[2] >> 56) as u8,
-                local_cpu: regs[2] & 0b1 == 0b1,
-            },
+            RmmFuncId::ReserveMemory => {
+                let flags = RmmReserveMemoryInputFlags::from_bits_retain(regs[2]);
+                if !flags.is_valid() {
+                    return Err(Error::InvalidFlags);
+                }
+                Self::ReserveMemory {
+                    size: regs[1] as usize,
+                    alignment: flags.alignment_requirement(),
+                    local_cpu: flags.contains(RmmReserveMemoryInputFlags::LOCAL_CPU),
+                }
+            }
         })
+    }
+}
+
+bitflags! {
+    /// Input flags of the `RMM_RESERVE_MEMORY` ABI, encoded in x2.
+    #[repr(transparent)]
+    #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+    struct RmmReserveMemoryInputFlags : u64 {
+        /// Determines whether the reservation should be taken from a pool close to the calling CPU.
+        const LOCAL_CPU = 1 << 0;
+    }
+}
+
+impl RmmReserveMemoryInputFlags {
+    const ALIGNMENT_SHIFT: u32 = 56;
+    const ALIGNMENT_MASK: u64 = 0xFF;
+
+    const fn alignment_requirement(&self) -> u8 {
+        ((self.bits() >> Self::ALIGNMENT_SHIFT) & Self::ALIGNMENT_MASK) as u8
+    }
+
+    const fn set_alignment_requirement(&mut self, value: u8) {
+        let offset = Self::ALIGNMENT_SHIFT;
+        *self = Self::from_bits_retain(
+            (self.bits() & !(Self::ALIGNMENT_MASK << offset)) | ((value as u64) << offset),
+        );
+    }
+
+    const fn with_alignment_requirement(mut self, value: u8) -> Self {
+        self.set_alignment_requirement(value);
+        self
+    }
+
+    /// Bits `[31:1]` are reserved flag bits. The ABI must return
+    /// `RmmCommandReturnCode::InvalidValue` for these.
+    const fn is_valid(&self) -> bool {
+        (self.bits() as u32) | 0x1 == 0x1
     }
 }
 
@@ -417,7 +462,7 @@ derive_setfrom!(RmmIdeKmPullResponse, previous, r1, r2);
 
 /// The response to an RMM RESERVE_MEMORY request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct RmmReserveMemoryResponse {
+pub(super) struct RmmReserveMemoryResponse {
     /// Physical address of the reserved memory area.
     pub address: usize,
 }

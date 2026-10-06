@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: BSD-3-Clause
 
-use crate::{NT_FW_CONFIG_ADDRESS, UART0_RANGE};
+use crate::{NT_FW_CONFIG_ADDRESS, SpinMutex, UART0_RANGE};
 use arm_fvp_base_pac::MemoryMap;
 use rf_a_core::services::rmmd::{
     RMM_SHARED_BUFFER_SIZE, RmmdPlatform,
@@ -117,7 +117,30 @@ const ATTESTATION_TOKEN: [u8; 1518] = [
     0x11, 0xd8, 0x3e, 0x23, 0xe3, 0x1f, 0x7f, 0x62, 0x32, 0x9d, 0xe3, 0x0c, 0x1c, 0xc8,
 ];
 
-pub struct FvpRmmdPlatformImpl;
+pub struct FvpRmmdPlatformImpl {
+    rmm_mem_alloc_address: SpinMutex<usize>,
+}
+
+impl FvpRmmdPlatformImpl {
+    // According to trusted-firmware-a/plat/arm/board/fvp/include/fvp_pas_def.h,
+    // the Realm memory starts at 0xFDC00000.
+    // plat/arm/board/fvp/include/platform_def.h defines PLAT_ARM_RMM_PAYLOAD_SIZE (0x600000),
+    // and that the limit of the RMM payload is the start of the Realm PAS address +
+    // PLAT_ARM_RMM_PAYLOAD_SIZE.
+    //
+    // This leaves the following region of the Realm PAS unused by the RMM, making it suitable for
+    // the allocation pool of RMM_RESERVE_MEMORY ABI.
+    const RMM_RESERVE_POOL_BASE: usize = <Self as RmmdPlatform>::RMM_SHARED_BUFFER_START;
+    const RMM_RESERVE_POOL_LIMIT: usize = 0xfe20_0000;
+}
+
+impl Default for FvpRmmdPlatformImpl {
+    fn default() -> Self {
+        Self {
+            rmm_mem_alloc_address: SpinMutex::new(Self::RMM_RESERVE_POOL_BASE),
+        }
+    }
+}
 
 // Safety: The implementation only accesses the buffer via the caller provided parameter.
 unsafe impl RmmdPlatform for FvpRmmdPlatformImpl {
@@ -191,4 +214,35 @@ unsafe impl RmmdPlatform for FvpRmmdPlatformImpl {
 
         Ok((hunk_size, ATTESTATION_TOKEN.len() - end_index))
     }
+
+    fn reserve_memory(
+        &self,
+        size: usize,
+        alignment: u8,
+        _local_cpu: bool,
+    ) -> Result<usize, RmmCommandReturnCode> {
+        let mut mem_alloc = self.rmm_mem_alloc_address.lock();
+        let Some(subtracted_address) = mem_alloc.checked_sub(size) else {
+            return Err(RmmCommandReturnCode::NoMemory);
+        };
+
+        // Alignment is encoded as an u8 at the ABI, so it could overflow.
+        let alignment_bytes = 1usize
+            .checked_shl(u32::from(alignment))
+            .ok_or(RmmCommandReturnCode::InvalidValue)?;
+
+        let new_pa = align_down(subtracted_address, alignment_bytes);
+        if new_pa < Self::RMM_RESERVE_POOL_LIMIT {
+            return Err(RmmCommandReturnCode::NoMemory);
+        }
+
+        *mem_alloc = new_pa;
+
+        Ok(*mem_alloc)
+    }
+}
+
+const fn align_down(address: usize, alignment: usize) -> usize {
+    assert!(alignment.is_power_of_two());
+    address & !(alignment - 1)
 }

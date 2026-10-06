@@ -7,9 +7,11 @@
 use num_enum::TryFromPrimitive;
 
 #[allow(unused)]
-pub const RMM_BOOT_COMPLETE: u32 = 0xC400_01CF;
-#[allow(unused)]
 pub const RMM_RMI_REQ_COMPLETE: u32 = 0xC400_018F;
+#[allow(unused)]
+pub const RMM_RESERVE_MEMORY: u32 = 0xC400_01BB;
+#[allow(unused)]
+pub const RMM_BOOT_COMPLETE: u32 = 0xC400_01CF;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, TryFromPrimitive)]
 #[allow(dead_code)]

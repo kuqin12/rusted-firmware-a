@@ -6,7 +6,7 @@
 
 MEMORY
 {
-	image : ORIGIN = 0xfdc00000, LENGTH = 0x2000000
+	image : ORIGIN = 0xfdc00000, LENGTH = 0x00300000
 }
 
 ENTRY(entrypoint)

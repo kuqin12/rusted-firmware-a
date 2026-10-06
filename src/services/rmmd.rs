@@ -30,7 +30,7 @@ use crate::{
             manifest::RmmEl3Version,
             svc::{
                 EccCurve, Error, RmmAttestGetPlatTokenResponse, RmmAttestGetRealmKeyResponse,
-                RmmCall, RmmCommandReturnCode, RmmEl3FeaturesResponse,
+                RmmCall, RmmCommandReturnCode, RmmEl3FeaturesResponse, RmmReserveMemoryResponse,
             },
         },
     },
@@ -127,7 +127,7 @@ fn check_shared_buffer_range<RmmdPlatformImpl: RmmdPlatform>(
 /// The implementations of all functions receiving the buffer shared between EL3 and R-EL2 (RMM) as
 /// parameter must never directly access that buffer other than through the reference provided and
 /// must not yield into R-EL2.
-pub unsafe trait RmmdPlatform: Send + Sync {
+pub unsafe trait RmmdPlatform: Default + Send + Sync {
     /// Base address for the EL3 - RMM shared area.
     #[cfg(feature = "rme")]
     const RMM_SHARED_BUFFER_START: usize;
@@ -149,6 +149,17 @@ pub unsafe trait RmmdPlatform: Send + Sync {
         hash: &[u8],
         start_index: usize,
     ) -> Result<(usize, usize), RmmCommandReturnCode>;
+
+    /// Platform-specific RMM_RESERVE_MEMORY ABI implementation.
+    ///
+    /// See [RmmCall::ReserveMemory] for input parameters, or the documentation at
+    /// <https://tf-a.docs.trustedfirmware.org/en/latest/components/rmm-el3-comms-spec.html#rmm-reserve-memory-command>
+    fn reserve_memory(
+        &self,
+        size: usize,
+        alignment: u8,
+        local_cpu: bool,
+    ) -> Result<usize, RmmCommandReturnCode>;
 }
 
 const RMM_BOOT_COMPLETE: u32 = 0xC400_01CF;
@@ -198,11 +209,12 @@ static RMMD_CORE_LOCAL: ExceptionLock<RefCell<RmmdLocal>> =
 /// This is described at
 /// <https://trustedfirmware-a.readthedocs.io/en/latest/components/rmm-el3-comms-spec.html>
 pub struct Rmmd<RmmdPlatformImpl: RmmdPlatform, CoreIndexImpl: CoreIndex> {
+    platform: RmmdPlatformImpl,
     attestation_token_read_index: SpinMutex<usize>,
     // Boot status of RMM across all cores.
     // If RMM fails to boot on any core then it is disabled for all cores.
     rmm_boot_state: AtomicU8,
-    _phantom: PhantomData<(RmmdPlatformImpl, CoreIndexImpl)>,
+    _phantom: PhantomData<CoreIndexImpl>,
 }
 
 impl<RmmdPlatformImpl: RmmdPlatform, CoreIndexImpl: CoreIndex> Service
@@ -260,6 +272,7 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
         });
 
         Self {
+            platform: RmmdPlatformImpl::default(),
             attestation_token_read_index: SpinMutex::new(0),
             rmm_boot_state: AtomicU8::new(RmmBootState::Unknown as u8),
             _phantom: PhantomData,
@@ -355,6 +368,7 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
                 regs.set_from(NOT_SUPPORTED);
                 return Ok(World::Realm);
             }
+            Err(Error::InvalidFlags) => return Err(RmmCommandReturnCode::InvalidValue),
             Err(_) => return Err(RmmCommandReturnCode::InvalidValue),
         };
 
@@ -593,7 +607,21 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
             RmmCall::IdeKeySetGo { .. } => todo!(),
             RmmCall::IdeKeySetStop { .. } => todo!(),
             RmmCall::IdeKmPullResponse { .. } => todo!(),
-            RmmCall::ReserveMemory { .. } => todo!(),
+            RmmCall::ReserveMemory {
+                size,
+                alignment,
+                local_cpu,
+            } => {
+                match self.platform.reserve_memory(size, alignment, local_cpu) {
+                    Ok(resp) => {
+                        regs.set_from(RmmReserveMemoryResponse { address: resp });
+                    }
+                    Err(code) => {
+                        regs.set_from(code);
+                    }
+                }
+                Ok(World::Realm)
+            }
         }
     }
 
@@ -667,6 +695,7 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
 mod tests {
     use super::*;
     use crate::platform::test::{TestCoreIndex, TestRmmdPlatformImpl};
+    use crate::services::rmmd::svc::RmmFuncId;
 
     fn setup() -> Rmmd<TestRmmdPlatformImpl, TestCoreIndex> {
         Rmmd::new()
@@ -700,5 +729,92 @@ mod tests {
         let world = rmmd.handle_non_secure_smc(&mut regs);
         assert_eq!(world, World::NonSecure);
         assert_eq!(regs.values()[0], u64::MAX);
+    }
+
+    #[test]
+    fn reserve_memory_success() {
+        let rmmd = setup();
+        let mut regs = SmcReturn::EMPTY;
+        let align = 0x1;
+        let size = 0x10;
+        regs.set_args3(RmmFuncId::ReserveMemory as u64, size, align << 56);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::Ok.into());
+
+        let first_address = TestRmmdPlatformImpl::RMM_RESERVE_POOL_BASE as u64 - size;
+        assert_eq!(regs.values()[1], first_address);
+
+        let mut regs = SmcReturn::EMPTY;
+        let align = 0x10;
+        let size = 0x100;
+        regs.set_args3(RmmFuncId::ReserveMemory as u64, size, align << 56);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::Ok.into());
+
+        let alignment_bytes = 1u64 << align;
+        let second_address = (first_address - size) / alignment_bytes * alignment_bytes;
+        assert_eq!(regs.values()[1], second_address);
+    }
+
+    #[test]
+    fn reserve_memory_invalid_flags() {
+        let rmmd = setup();
+        let size = 0x100;
+        let alignment = 16u64 << 56;
+
+        // Each reserved flag must be rejected, with either value of LOCAL_CPU.
+        for bit in 1..32 {
+            for local_cpu in [0u64, 1] {
+                let mut regs = SmcReturn::EMPTY;
+                let flags = alignment | (1u64 << bit) | local_cpu;
+                regs.set_args3(RmmFuncId::ReserveMemory as u64, size, flags);
+                regs.mark_all_used();
+                let world = rmmd.handle_realm_smc(&mut regs);
+                assert_eq!(world, World::Realm);
+                assert_eq!(regs.values()[0], RmmCommandReturnCode::InvalidValue.into(),);
+            }
+        }
+
+        // Rejected requests must not consume any of the reservation pool.
+        let mut regs = SmcReturn::EMPTY;
+        regs.set_args3(RmmFuncId::ReserveMemory as u64, size, 0);
+        regs.mark_all_used();
+        assert_eq!(rmmd.handle_realm_smc(&mut regs), World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::Ok.into());
+        assert_eq!(
+            regs.values()[1],
+            TestRmmdPlatformImpl::RMM_RESERVE_POOL_BASE as u64 - size,
+        );
+    }
+
+    #[test]
+    fn reserve_memory_nomem() {
+        let rmmd = setup();
+        let mut regs = SmcReturn::EMPTY;
+        let align = 0x10;
+        let size = 0x4000_0000;
+        regs.set_args3(RmmFuncId::ReserveMemory as u64, size, align << 56);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::NoMemory.into());
+    }
+
+    #[test]
+    fn reserve_memory_invalid_alignment() {
+        let rmmd = setup();
+        let mut regs = SmcReturn::EMPTY;
+        // The maximum valid alignment is 0x3F (63).
+        let align = 0x40;
+        let size = 0x10;
+        regs.set_args3(RmmFuncId::ReserveMemory as u64, size, align << 56);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::InvalidValue.into());
     }
 }

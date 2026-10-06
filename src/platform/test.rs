@@ -38,6 +38,8 @@ use arm_psci::{Cookie, ErrorCode, HwState, Mpidr, PowerState, SystemOff2Type};
 use arm_sysregs::el1::registers::{MidrEl1, MpidrEl1};
 use core::fmt;
 use spin::LazyLock;
+#[cfg(feature = "rme")]
+use spin::mutex::SpinMutex;
 use std::io::{Write, stdout};
 use uuid::Uuid;
 
@@ -208,7 +210,24 @@ unsafe impl Platform for TestPlatform {
 
 /// Dummy Rmmd platform interface implementation.
 #[cfg(feature = "rme")]
-pub struct TestRmmdPlatformImpl;
+pub struct TestRmmdPlatformImpl {
+    rmm_mem_alloc_address: SpinMutex<usize>,
+}
+
+#[cfg(feature = "rme")]
+impl TestRmmdPlatformImpl {
+    pub(crate) const RMM_RESERVE_POOL_BASE: usize = 0xffbf_f000;
+    const RMM_RESERVE_POOL_LIMIT: usize = 0xfe20_0000;
+}
+
+#[cfg(feature = "rme")]
+impl Default for TestRmmdPlatformImpl {
+    fn default() -> Self {
+        Self {
+            rmm_mem_alloc_address: SpinMutex::new(Self::RMM_RESERVE_POOL_BASE),
+        }
+    }
+}
 
 #[cfg(feature = "rme")]
 /// Safety: Does not access the buffer at all.
@@ -231,6 +250,38 @@ unsafe impl RmmdPlatform for TestRmmdPlatformImpl {
     ) -> Result<(usize, usize), RmmCommandReturnCode> {
         Ok((0, 0))
     }
+
+    fn reserve_memory(
+        &self,
+        size: usize,
+        alignment: u8,
+        _local_cpu: bool,
+    ) -> Result<usize, RmmCommandReturnCode> {
+        let mut mem_alloc = self.rmm_mem_alloc_address.lock();
+        let Some(subtracted_address) = mem_alloc.checked_sub(size) else {
+            return Err(RmmCommandReturnCode::NoMemory);
+        };
+
+        // Alignment is encoded as an u8 at the ABI, so it could overflow.
+        let alignment_bytes = 1usize
+            .checked_shl(u32::from(alignment))
+            .ok_or(RmmCommandReturnCode::InvalidValue)?;
+
+        let new_pa = align_down(subtracted_address, alignment_bytes);
+        if new_pa < Self::RMM_RESERVE_POOL_LIMIT {
+            return Err(RmmCommandReturnCode::NoMemory);
+        }
+
+        *mem_alloc = new_pa;
+
+        Ok(*mem_alloc)
+    }
+}
+
+#[cfg(feature = "rme")]
+const fn align_down(address: usize, alignment: usize) -> usize {
+    assert!(alignment.is_power_of_two());
+    address & !(alignment - 1)
 }
 
 /// Dummy crash console implementation.
