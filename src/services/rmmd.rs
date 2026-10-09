@@ -593,8 +593,12 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
                 });
                 Ok(World::Realm)
             }
-            RmmCall::El3Features { .. } => {
-                regs.set_from(RmmEl3FeaturesResponse { feat_reg: 0 });
+            RmmCall::El3Features { feat_reg_idx } => {
+                if feat_reg_idx == 0 {
+                    regs.set_from(RmmEl3FeaturesResponse { feat_reg: 0 });
+                } else {
+                    regs.set_from(RmmCommandReturnCode::InvalidValue);
+                }
                 Ok(World::Realm)
             }
             RmmCall::ReserveMemory {
@@ -810,5 +814,27 @@ mod tests {
         let world = rmmd.handle_realm_smc(&mut regs);
         assert_eq!(world, World::Realm);
         assert_eq!(regs.values()[0], RmmCommandReturnCode::InvalidValue.into());
+    }
+
+    #[test]
+    fn rmm_el3_features() {
+        let rmmd = setup();
+
+        let mut regs = SmcReturn::EMPTY;
+        let feat_reg_idx = 1;
+        regs.set_args2(RmmFuncId::El3Features as u64, feat_reg_idx);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::InvalidValue.into());
+
+        let mut regs = SmcReturn::EMPTY;
+        let feat_reg_idx = 0;
+        regs.set_args2(RmmFuncId::El3Features as u64, feat_reg_idx);
+        regs.mark_all_used();
+        let world = rmmd.handle_realm_smc(&mut regs);
+        assert_eq!(world, World::Realm);
+        assert_eq!(regs.values()[0], RmmCommandReturnCode::Ok.into());
+        assert_eq!(regs.values()[1], 0);
     }
 }
