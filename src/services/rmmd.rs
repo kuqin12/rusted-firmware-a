@@ -597,16 +597,6 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
                 regs.set_from(RmmEl3FeaturesResponse { feat_reg: 0 });
                 Ok(World::Realm)
             }
-            RmmCall::El3TokenSign { .. } => todo!(),
-            // TODO: Hacky trick to avoid TF-RMM from enabling encryption (not implemented yet).
-            RmmCall::MecRefresh { .. } => {
-                regs.set_from(NOT_SUPPORTED);
-                Ok(World::Realm)
-            }
-            RmmCall::IdeKeyProg { .. } => todo!(),
-            RmmCall::IdeKeySetGo { .. } => todo!(),
-            RmmCall::IdeKeySetStop { .. } => todo!(),
-            RmmCall::IdeKmPullResponse { .. } => todo!(),
             RmmCall::ReserveMemory {
                 size,
                 alignment,
@@ -620,6 +610,10 @@ impl<CoreIndexImpl: CoreIndex, RmmdPlatformImpl: RmmdPlatform>
                         regs.set_from(code);
                     }
                 }
+                Ok(World::Realm)
+            }
+            _ => {
+                regs.set_from(NOT_SUPPORTED);
                 Ok(World::Realm)
             }
         }
