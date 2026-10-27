@@ -20,7 +20,7 @@ use crate::{
     errata_framework::PlatformErrata,
     exceptions::{RunResult, enter_world, inject_undef64},
     gicv3::{self, InterruptType},
-    platform::{Platform, exception_free},
+    platform::Platform,
     services::{
         ffa::spmd::Spmd,
         psci::{Psci, PsciPlatformInterface, WakeUpReason},
@@ -280,26 +280,16 @@ where
     }
 
     fn handle_sysreg_trap(&self, esr: EsrEl3, world: World) {
-        // Default behaviour is to repeat the same instruction, unless the trap handler requests
-        // stepping to the next one.
-        #[allow(unused)]
-        let mut step_to_next_instr = false;
+        // Never panics: RUN_RESULT_SYSREG_TRAP is returned only if EC == EC_AARCH64_SYS
+        let iss = esr.iss_sysreg().unwrap();
 
-        #[allow(clippy::match_single_binding)]
-        match esr & EsrEl3::ISS_SYSREG_OPCODE_MASK {
-            // TODO: add trap handlers, should set step_to_next_instr as necessary
-            _ => {
-                inject_undef64(world);
+        for ext in PlatformImpl::CPU_EXTENSIONS {
+            if ext.is_present() && ext.handle_sysreg_trap(iss, world) {
                 return;
             }
         }
-
-        #[allow(unreachable_code)]
-        if step_to_next_instr {
-            exception_free(|token| {
-                CpuStates::cpu_state(token)[world].skip_lower_el_instruction();
-            })
-        }
+        // Trap not handled - inject an undefined exception into the lower EL.
+        inject_undef64(world);
     }
 
     fn per_world_loop(&self, regs: &mut SmcReturn, world: World) -> World {

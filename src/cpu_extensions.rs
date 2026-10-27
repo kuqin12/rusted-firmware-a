@@ -29,6 +29,8 @@ pub mod tcr2;
 pub mod trbe;
 pub mod trf;
 
+use arm_sysregs::types::EsrIssSysreg;
+
 use crate::context::{CpuContext, PerWorldContext, World};
 
 /// A trait for managing CPU extensions.
@@ -74,6 +76,16 @@ pub trait CpuExtension: Sync {
     /// resume from suspend to powerdown, it should implement this function and override the
     /// default.
     fn restore_context_after_suspend_to_powerdown(&self) {}
+
+    /// Handles a trapped sysreg access.
+    ///
+    /// An extension should only return `true` if it handles the given sysreg. All but at most one
+    /// cpu extension must return with `false` for a specific `iss.sysreg_id()` value. Handlers are
+    /// responsible for setting the appropriate gpreg in case of reads, handling operations
+    /// involving XZR correctly, and skipping the instruction (if necessary).
+    fn handle_sysreg_trap(&self, _iss: EsrIssSysreg, _world: World) -> bool {
+        false
+    }
 }
 
 /// Enable architecture extensions for EL3 execution. This function only updates
