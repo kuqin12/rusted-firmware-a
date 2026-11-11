@@ -1,0 +1,108 @@
+/'
+ ' Copyright The Rusted Firmware-A Contributors.
+ '
+ ' SPDX-License-Identifier: BSD-3-Clause
+ '/
+
+@startuml
+
+title Rusted Firmware-A repositories and crates
+
+package "trustedfirmware-org" as tforg #LightBlue {
+    package "rusted-firmware-a repository" as rfa {
+        object "rf-a-core" as rfa_core #LightGreen {
+            RF-A core library
+        }
+
+        object "rf-a-fvp" as rfa_fvp #orange {
+            FVP platform deployment
+        }
+
+        object "rf-a-qemu" as rfa_qemu #orange {
+            Qemu platform deployment
+        }
+
+        object "rf-a-fvp-basev2" as rfa_fvp2 #orange {
+            FVP Basev2 platform deployment
+        }
+
+        object "rf-a-arm-common" as rfa_arm_common #LightGreen {
+            Common Arm platform building blocks
+        }
+
+        object "rf-a-secure-test-framework" as stf #orange {
+            RF-A test payloads
+        }
+
+        object "rf-a-build" as rfa_build #LightGreen {
+            RF-A build script helpers
+        }
+
+        rfa_fvp --> rfa_core
+        rfa_fvp --> rfa_arm_common
+        rfa_fvp2 --> rfa_arm_common
+        rfa_fvp2 --> rfa_core
+        rfa_qemu --> rfa_core
+
+        rfa_arm_common --> rfa_core
+
+        rfa_fvp -[hidden]right-> rfa_fvp2
+        rfa_fvp2 -[hidden]right-> rfa_qemu
+
+        rfa_qemu -[hidden]down-> rfa_arm_common
+        rfa_fvp -[hidden]down-> rfa_arm_common
+        rfa_fvp2 -[hidden]down-> rfa_arm_common
+        rfa_arm_common -[hidden]down-> stf
+        rfa_arm_common -[hidden]down-> rfa_build
+    }
+
+    package "rusted-firmware-a-partner2 repository" {
+        object "rf-a-partner2-board1" as rfa_partner2_a1
+        object "rf-a-partner2-board2" as rfa_partner2_a2
+
+        object "partner2-driver" as partner2_driver
+
+        rfa_partner2_a1 --> rfa_core
+        rfa_partner2_a1 --> partner2_driver
+        rfa_partner2_a2 --> rfa_core
+        rfa_partner2_a2 --> partner2_driver
+    }
+
+    package "rusted-firmware-a-partner1 repository" #LightBlue {
+        object "rf-a-partner1-board1" as rfa_partner1_b1
+
+        rfa_partner1_b1 --> rfa_core
+    }
+
+    package "Arm Firmware Crates" as arm_fw_crates {
+        object "arm-ffa" as arm_ffa #LightGreen
+        object "arm-fvp-base-pac" as arm_fvp_base_pac #LightGreen
+        object "arm-generic-timer" as arm_generic_timer #LightGreen
+        object "arm-gic" as arm_gic #LightGreen
+        object "arm-mhu" as arm_mhu #LightGreen
+        object "arm-psci" as arm_psci #LightGreen
+        object "arm-scmi" as arm_scmi #LightGreen
+        object "arm-sysregs" as arm_sysregs #LightGreen
+    }
+}
+
+package "Partner private repository" as partner_private {
+    object "Private platform" as rfa_ext_priv
+    object "Private platform driver" as rfa_ext_drv
+
+    rfa_ext_priv --> rfa_ext_drv
+}
+
+rfa_arm_common --> arm_generic_timer
+rfa_arm_common --> arm_mhu
+rfa_arm_common --> arm_scmi
+
+rfa_ext_priv --> rfa_core
+rfa_fvp --> arm_fvp_base_pac
+
+rfa_core --> arm_ffa
+rfa_core --> arm_gic
+rfa_core --> arm_psci
+rfa_core --> arm_sysregs
+
+@enduml
