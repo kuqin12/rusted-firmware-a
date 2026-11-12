@@ -1101,7 +1101,7 @@ mod test {
         add_table_at_idx!(gpt, l1, 0);
 
         gpt.set(PA(0), GPIAccessType::Root)?;
-        gpt.set(PA(1 * gpt.pgs()), GPIAccessType::Realm)?;
+        gpt.set(PA(gpt.pgs()), GPIAccessType::Realm)?;
         gpt.set(PA(2 * gpt.pgs()), GPIAccessType::Secure)?;
         gpt.set(PA(3 * gpt.pgs()), GPIAccessType::NonSecure)?;
 
@@ -1296,7 +1296,7 @@ mod test {
                     // Second MB of granules
                     (1, Granule([GPIAccessType::Root; 16])),
                     // Rest of the first 32MB as 2MB contigs
-                    (1 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
+                    (2, Contig(ContigSize::MB2, GPIAccessType::Root)),
                     (2 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
                     (3 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
                     (4 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
@@ -1312,7 +1312,7 @@ mod test {
                     (14 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
                     (15 * 2, Contig(ContigSize::MB2, GPIAccessType::Root)),
                     // Rest of the first 512MB as 32MB contigs
-                    (1 * 32, Contig(ContigSize::MB32, GPIAccessType::Root)),
+                    (32, Contig(ContigSize::MB32, GPIAccessType::Root)),
                     (2 * 32, Contig(ContigSize::MB32, GPIAccessType::Root)),
                     (3 * 32, Contig(ContigSize::MB32, GPIAccessType::Root)),
                     (4 * 32, Contig(ContigSize::MB32, GPIAccessType::Root)),

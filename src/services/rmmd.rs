@@ -719,7 +719,7 @@ mod tests {
         regs.mark_all_used();
         let world = rmmd.handle_realm_smc(&mut regs);
         assert_eq!(world, World::NonSecure);
-        assert_eq!(rmmd.boot_failure(), true);
+        assert!(rmmd.boot_failure());
         // Test returning -1 on RMI calls after failed boot
         regs.mark_empty();
         // Pass any existing RmiFuncId, to make sure the return value is because of the boot failure
