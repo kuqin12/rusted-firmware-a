@@ -584,7 +584,7 @@ impl<
             PlatformPowerState,
         >,
         cpu_index: NodeIndex,
-        resolved_state: Self,
+        resolved_state: &Self,
     ) {
         // suspend_states are used to coordinate the power mode. Use resolved_state.
         for (node, requested_state) in ancestors
@@ -654,9 +654,7 @@ impl<
     fn create_highest_affected_level_resolved_state(&self, highest_affected_level: usize) -> Self {
         let mut resolved_state = self.clone();
         let power_state_at_highest_affected = resolved_state.states[highest_affected_level];
-        for state in &mut resolved_state.states[highest_affected_level..] {
-            *state = power_state_at_highest_affected;
-        }
+        resolved_state.states[highest_affected_level..].fill(power_state_at_highest_affected);
         resolved_state
     }
 
@@ -968,7 +966,7 @@ impl<
                         cpu,
                         &mut ancestors,
                         cpu_index,
-                        resolved_state,
+                        &resolved_state,
                     );
                 } else {
                     composite_state.coordinate_state(cpu_index, &mut ancestors);
@@ -1475,13 +1473,13 @@ impl<
         const SUCCESS: u64 = 0;
         let function = Function::try_from(regs)?;
 
-        match function {
+        match &function {
             Function::Version => {
                 let version = Version { major: 1, minor: 3 };
                 Ok(u32::from(version).into())
             }
             Function::CpuSuspend { state, entry } => {
-                self.cpu_suspend(state, entry)?;
+                self.cpu_suspend(*state, *entry)?;
                 Ok(SUCCESS)
             }
             Function::CpuOff => {
@@ -1489,14 +1487,14 @@ impl<
                 Ok(SUCCESS)
             }
             Function::CpuOn { target_cpu, entry } => {
-                self.cpu_on(target_cpu, entry)?;
+                self.cpu_on(*target_cpu, *entry)?;
                 Ok(SUCCESS)
             }
             Function::AffinityInfo {
                 mpidr,
                 lowest_affinity_level,
             } => {
-                let affinity_info = self.affinity_info(mpidr, lowest_affinity_level)?;
+                let affinity_info = self.affinity_info(*mpidr, *lowest_affinity_level)?;
                 Ok(u32::from(affinity_info).into())
             }
             Function::Migrate { .. } => Err(ErrorCode::NotSupported),
@@ -1507,43 +1505,43 @@ impl<
 
             Function::SystemOff => self.system_off(),
             Function::SystemOff2 { off_type, cookie } => {
-                self.system_off2(off_type, cookie)?;
+                self.system_off2(*off_type, *cookie)?;
                 Ok(SUCCESS)
             }
             Function::SystemReset => self.system_reset(),
             Function::SystemReset2 { reset_type, cookie } => {
-                self.system_reset2(reset_type, cookie)?;
+                self.system_reset2(*reset_type, *cookie)?;
                 Ok(SUCCESS)
             }
             Function::MemProtect { enabled } => {
-                let previous_state = self.mem_protect(enabled)?;
+                let previous_state = self.mem_protect(*enabled)?;
                 Ok(if previous_state { 1 } else { 0 })
             }
             Function::MemProtectCheckRange { range } => {
-                self.mem_protect_check_range(range)?;
+                self.mem_protect_check_range(*range)?;
                 Ok(SUCCESS)
             }
-            Function::Features { psci_func_id } => self.handle_features(psci_func_id),
+            Function::Features { psci_func_id } => self.handle_features(*psci_func_id),
             Function::CpuFreeze => {
                 self.cpu_freeze()?;
                 Ok(SUCCESS)
             }
             Function::CpuDefaultSuspend { entry } => {
-                self.cpu_default_suspend(entry)?;
+                self.cpu_default_suspend(*entry)?;
                 Ok(SUCCESS)
             }
             Function::NodeHwState {
                 target_cpu,
                 power_level,
             } => {
-                let hw_state = self.node_hw_state(target_cpu, power_level)?;
+                let hw_state = self.node_hw_state(*target_cpu, *power_level)?;
                 Ok(u32::from(hw_state).into())
             }
             Function::SystemSuspend { entry } => {
-                self.system_suspend(entry)?;
+                self.system_suspend(*entry)?;
                 Ok(SUCCESS)
             }
-            Function::SetSuspendMode { mode } => self.set_suspend_mode(mode),
+            Function::SetSuspendMode { mode } => self.set_suspend_mode(*mode),
             Function::StatResidency { .. } => Err(ErrorCode::NotSupported),
             Function::StatCount { .. } => Err(ErrorCode::NotSupported),
         }
@@ -1590,7 +1588,7 @@ impl<
     );
 
     fn handle_non_secure_smc(&self, regs: &mut SmcReturn) -> World {
-        let in_regs: &mut [u64; 4] = (&mut regs.values_mut()[..4]).try_into().unwrap();
+        let in_regs: &mut [u64; 4] = regs.values_mut().first_chunk_mut().unwrap();
         let mut function = SmcFunctionId(in_regs[0] as u32);
         function.clear_sve_hint();
         in_regs[0] = function.0.into();
@@ -1807,7 +1805,7 @@ mod tests {
                 cpu,
                 &mut ancestors,
                 cpu_index,
-                resolved_state,
+                &resolved_state,
             );
         });
     }
