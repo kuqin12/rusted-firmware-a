@@ -2,7 +2,9 @@
 //
 // SPDX-License-Identifier: BSD-3-Clause
 
-use super::{GranuleError, GranuleProtectionConfig, PA, mask};
+use super::{GranuleError, GranuleProtectionConfig, PA, ProtectedPhysicalAddressSize, mask};
+use arm_sysregs::el1::accessors::read_id_aa64pfr0_el1;
+use arm_sysregs::el3::accessors::read_gpccr_el3;
 use core::fmt::Debug;
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
@@ -185,8 +187,11 @@ impl Level0Descriptor {
     const BLOCK_GPI_SHIFT: u64 = 4;
 
     const TABLE_ADDR_LEN: usize = 52;
+    const TABLE_ADDR_LEN_GPC3: usize = 56;
     const TABLE_ADDR_ALIGN: usize = 12;
     const TABLE_ADDR_MASK: usize = mask!((Self::TABLE_ADDR_LEN), (Self::TABLE_ADDR_ALIGN));
+    const TABLE_ADDR_MASK_GPC3: usize =
+        mask!((Self::TABLE_ADDR_LEN_GPC3), (Self::TABLE_ADDR_ALIGN));
 
     /// Creates a Block Descriptor with the given [`GPIAccessType`].
     #[allow(unused)]
@@ -197,9 +202,16 @@ impl Level0Descriptor {
     /// Creates a Table Descriptor pointing to `addr`.
     /// Used only for manually creating L1 tables in unittests.
     #[allow(unused)]
-    pub const fn table(addr: PA) -> Self {
+    pub fn table(addr: PA) -> Self {
         let addr: u64 = addr.0 as u64;
-        let mask = Self::TABLE_ADDR_MASK as u64;
+        let pps = read_gpccr_el3().pps();
+        let mask = if read_id_aa64pfr0_el1().is_feat_rme_gpc3_present()
+            && pps == ProtectedPhysicalAddressSize::PB64.into()
+        {
+            Self::TABLE_ADDR_MASK_GPC3 as u64
+        } else {
+            Self::TABLE_ADDR_MASK as u64
+        };
         assert!(addr & mask == addr);
         Self(Self::TABLE_TAG | (addr & mask))
     }
@@ -211,7 +223,9 @@ pub(crate) struct TableDescriptorRef<'a>(&'a Level0Descriptor);
 impl<'a> TableDescriptorRef<'a> {
     /// Returns the index of the table referenced by this descriptor within the provided L1 buffer.
     pub fn address(&self) -> PA {
-        PA(self.0.0 as usize & Level0Descriptor::TABLE_ADDR_MASK)
+        // If FEAT_RME_GPC3 is not supported, bits [55:52] of the `TableDescriptorRef` are RES0, so
+        // there is no need to mask them.
+        PA(self.0.0 as usize & Level0Descriptor::TABLE_ADDR_MASK_GPC3)
     }
 
     /// Returns the `Level1Table` corresponding to this `TableDescriptorRef`.

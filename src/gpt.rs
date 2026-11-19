@@ -131,6 +131,13 @@ impl GranuleProtection<'static> {
 
         let config = GranuleProtectionConfig::new(gpcc)?;
 
+        let baddr = if read_id_aa64pfr0_el1().is_feat_rme_gpc3_present() {
+            (u64::from(gptbr.baddr_43_40()) << 40) | gptbr.baddr()
+        } else {
+            gptbr.baddr()
+        };
+        let gpt_base_address = baddr << 12;
+
         // Safety: since Granule Protection Checks are enabled, it is safe to assume the the
         // registers are correctly programmed hence GPTBR_EL3 contains the address of a Level0Table
         // whose size is given by the GPCCR_EL3.PPS and GPCCR_EL3.L0GPTSZ fields.
@@ -138,7 +145,7 @@ impl GranuleProtection<'static> {
             use core::slice::from_raw_parts_mut;
 
             from_raw_parts_mut(
-                (gptbr.baddr() << 12) as *mut _,
+                gpt_base_address as *mut _,
                 1 << (config
                     .pps()
                     .width()
@@ -206,7 +213,16 @@ impl<'a> GranuleProtection<'a> {
             return Err(Error::MisalignedL0Buffer);
         }
 
-        let gptbr = GptbrEl3::empty().with_baddr(base >> 12);
+        let gptbr = if read_id_aa64pfr0_el1().is_feat_rme_gpc3_present() {
+            GptbrEl3::empty()
+                .with_baddr((base >> 12) & GptbrEl3::BADDR_MASK)
+                .with_baddr_43_40(
+                    ((base >> (GptbrEl3::BADDR_43_40_SHIFT + 12)) & GptbrEl3::BADDR_43_40_MASK)
+                        as u8,
+                )
+        } else {
+            GptbrEl3::empty().with_baddr(base >> 12)
+        };
 
         // Check that GPC is actually off.
         assert!(!(read_gpccr_el3().contains(GpccrEl3::GPC)));
@@ -446,23 +462,56 @@ impl<'a> GranuleProtection<'a> {
 ///
 /// The size of the memory region protected by GPTBR_EL3, in terms of the number of
 /// least-significant address bits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, TryFromPrimitive, IntoPrimitive)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive)]
 #[repr(u8)]
 pub(crate) enum ProtectedPhysicalAddressSize {
-    /// Protected addresses space is 4GB.
-    GB4 = 0b000,
-    /// Protected addresses space is 64GB.
-    GB64 = 0b001,
-    /// Protected addresses space is 1TB.
-    TB1 = 0b010,
-    /// Protected addresses space is 4TB.
-    TB4 = 0b011,
-    /// Protected addresses space is 16TB.
-    TB16 = 0b100,
-    /// Protected addresses space is 256TB.
-    TB256 = 0b101,
-    /// Protected addresses space is 4PB.
-    PB4 = 0b110,
+    /// Protected addresses space is 4 GB.
+    GB4 = 0b0000,
+    /// Protected addresses space is 64 GB.
+    GB64 = 0b0001,
+    /// Protected addresses space is 1 TB.
+    TB1 = 0b0010,
+    /// Protected addresses space is 4 TB.
+    TB4 = 0b0011,
+    /// Protected addresses space is 16 TB.
+    TB16 = 0b0100,
+    /// Protected addresses space is 64 TB. Only valid if FEAT_RME_GPC3 is supported.
+    TB64 = 0b1000,
+    /// Protected addresses space is 128 TB. Only valid if FEAT_RME_GPC3 is supported.
+    TB128 = 0b1001,
+    /// Protected addresses space is 256 TB.
+    TB256 = 0b0101,
+    /// Protected addresses space is 4 PB.
+    PB4 = 0b0110,
+    /// Protected addresses space is 64 PB. Only valid if FEAT_RME_GPC3 is supported.
+    PB64 = 0b0111,
+}
+
+impl TryFrom<u8> for ProtectedPhysicalAddressSize {
+    type Error = ();
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        let decoded = match value {
+            0b0000 => Self::GB4,
+            0b0001 => Self::GB64,
+            0b0010 => Self::TB1,
+            0b0011 => Self::TB4,
+            0b0100 => Self::TB16,
+            0b1000 => Self::TB64,
+            0b1001 => Self::TB128,
+            0b0101 => Self::TB256,
+            0b0110 => Self::PB4,
+            0b0111 => Self::PB64,
+            _ => return Err(()),
+        };
+        if matches!(decoded, Self::TB64 | Self::TB128 | Self::PB64)
+            && !read_id_aa64pfr0_el1().is_feat_rme_gpc3_present()
+        {
+            return Err(());
+        }
+
+        Ok(decoded)
+    }
 }
 
 impl ProtectedPhysicalAddressSize {
@@ -474,14 +523,29 @@ impl ProtectedPhysicalAddressSize {
             Self::TB1 => 40,
             Self::TB4 => 42,
             Self::TB16 => 44,
+            Self::TB64 => 46,
+            Self::TB128 => 47,
             Self::TB256 => 48,
             Self::PB4 => 52,
+            Self::PB64 => 56,
         }
     }
 
     /// Protected Physical Address Size in bytes.
     pub fn size(&self) -> usize {
         0x1 << self.width()
+    }
+}
+
+impl Ord for ProtectedPhysicalAddressSize {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.width().cmp(&other.width())
+    }
+}
+
+impl PartialOrd for ProtectedPhysicalAddressSize {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -581,7 +645,8 @@ struct GranuleProtectionConfig {
 impl GranuleProtectionConfig {
     /// Creates a `GranuleProtectionConfig` if the register values are valid.
     fn new(gpccr_el3: GpccrEl3) -> Result<Self, Error> {
-        ProtectedPhysicalAddressSize::try_from(gpccr_el3.pps())
+        let pps_bits: u8 = (gpccr_el3 & GpccrEl3::PPS3).bits() as u8 | gpccr_el3.pps();
+        ProtectedPhysicalAddressSize::try_from(pps_bits)
             .map_err(|_| Error::InvalidConfiguration)?;
         PhysicalGranuleSize::try_from(gpccr_el3.pgs()).map_err(|_| Error::InvalidConfiguration)?;
         Level0GptSize::try_from(gpccr_el3.l0gptsz()).map_err(|_| Error::InvalidConfiguration)?;
@@ -594,8 +659,9 @@ impl GranuleProtectionConfig {
     }
 
     fn pps(&self) -> ProtectedPhysicalAddressSize {
+        let pps_bits: u8 = (self.gpccr_el3 & GpccrEl3::PPS3).bits() as u8 | self.gpccr_el3.pps();
         // Self is only created if the PPS encoding was valid.
-        ProtectedPhysicalAddressSize::try_from(self.gpccr_el3.pps()).unwrap()
+        ProtectedPhysicalAddressSize::try_from(pps_bits).unwrap()
     }
 
     fn pgs(&self) -> PhysicalGranuleSize {
