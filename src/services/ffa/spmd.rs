@@ -566,18 +566,20 @@ impl PsciSpmInterface for Spmd {
     fn forward_psci_request(&self, function: Function) -> ReturnCode {
         let mut regs = SmcReturn::EMPTY;
 
-        let mut psci_request = [0; 4];
-        function.copy_to_array(&mut psci_request);
+        {
+            let mut psci_request = [0; 4];
+            function.copy_to_array(&mut psci_request);
 
-        let msg = Interface::MsgSendDirectReq {
-            src_id: Self::OWN_ID,
-            dst_id: self.spmc_id,
-            args: DirectMsgArgs::PowerPsciReq64 {
-                params: psci_request,
-            },
-        };
+            let msg = Interface::MsgSendDirectReq {
+                src_id: Self::OWN_ID,
+                dst_id: self.spmc_id,
+                args: DirectMsgArgs::PowerPsciReq64 {
+                    params: psci_request,
+                },
+            };
 
-        msg.to_regs(regs.mark_all_used());
+            msg.to_regs(regs.mark_all_used());
+        }
 
         self.cpu_states
             .switch_world(World::NonSecure, World::Secure);
