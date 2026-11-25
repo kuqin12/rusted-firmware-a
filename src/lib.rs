@@ -334,6 +334,9 @@ macro_rules! gic_debug_macros_purge {
 #[cfg(all(target_arch = "aarch64", not(any(test, feature = "fakes"))))]
 global_asm!(include_str!("gic_debug_macros_data.S"));
 
+/// Reflects whether the pauth feature is enabled
+pub const ENABLE_PAUTH: bool = cfg!(feature = "pauth");
+
 /// Generates static variables for the platform, trait implementations to access them, and the cold
 /// boot entrypoint.
 #[macro_export]
