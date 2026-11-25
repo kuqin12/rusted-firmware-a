@@ -190,6 +190,11 @@ fn handle_rmi_call(regs: &[u64; 18]) -> [u64; 17] {
 
     match function {
         RmiFunction::Version { req } => rmi_version(req),
+        RmiFunction::RmmActivate => {
+            let mut ret = [0; 17];
+            ret[0] = RmiCommandReturnCode::new(RmiStatusCode::Success, None).into();
+            ret
+        }
         RmiFunction::GranuleRangeDelegate { base_pa, top_pa } => {
             rmi_granule_range_delegate(base_pa, top_pa, GTSI_DELEGATE)
         }

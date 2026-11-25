@@ -266,6 +266,8 @@ pub enum RmiFunction {
         /// Requested interface revision
         req: u64,
     },
+    /// Parsed RMI_RMM_ACTIVATE command.
+    RmmActivate,
     /// Parsed RMI_GRANULE_RANGE_DELEGATE command.
     GranuleRangeDelegate {
         /// Base PA of the target range
@@ -290,6 +292,7 @@ impl TryFrom<&[u64; 18]> for RmiFunction {
 
         match fid {
             RmiFuncId::Version => Ok(Self::Version { req: regs[1] }),
+            RmiFuncId::RmmActivate => Ok(Self::RmmActivate),
             RmiFuncId::GranuleRangeDelegate => Ok(Self::GranuleRangeDelegate {
                 base_pa: regs[1],
                 top_pa: regs[2],

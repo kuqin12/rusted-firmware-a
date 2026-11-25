@@ -38,6 +38,8 @@ use crate::{
 };
 use aarch64_rt::{enable_mmu, entry, set_exception_vector};
 use arm_ffa::Interface;
+#[cfg(all(feature = "rme", not(feature = "test_rmm_fail")))]
+use arm_rmi::{RmiFuncId::RmmActivate, RmiStatusCode};
 use arm_sysregs::el1::registers::MpidrEl1;
 use core::panic::PanicInfo;
 use log::{debug, error, info, warn};
@@ -94,6 +96,14 @@ fn bl33_main(x0: u64, x1: u64, x2: u64, x3: u64) -> ! {
     assert!(spmc_supported_ffa_version < HIGH_FFA_VERSION);
     // Negotiate the FF-A version we actually support. This must happen before any other FF-A calls.
     assert_eq!(ffa::version(FFA_VERSION), Ok(FFA_VERSION));
+
+    #[cfg(all(feature = "rme", not(feature = "test_rmm_fail")))]
+    {
+        // Activates TF-RMM before running tests that interact with it.
+        let ret = smccc::smc64(RmmActivate as u32, [0; 17]);
+        let status = RmiStatusCode::try_from((ret[0] & 0xFF) as u8);
+        assert_eq!(status, Ok(RmiStatusCode::Success));
+    }
 
     // Run normal world tests.
     let mut normal_test_counts = TestResultCounts::default();
