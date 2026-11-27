@@ -1746,6 +1746,15 @@ The update also includes internal refactoring, performance optimizations, docume
 improvements, and minor compatibility fixes.
 """
 
+[[audits.zerocopy]]
+who = "Imre Kis <imre.kis@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.8.63 -> 0.8.66"
+notes = """
+Optimize pointer size calculations and Ref constructors, fix error source preservation, and add
+custom allocator support.
+"""
+
 [[audits.zerocopy-derive]]
 who = "Andrew Walbran <qwandor@google.com>"
 criteria = "does-not-implement-crypto"
@@ -1796,3 +1805,9 @@ fixes. They improve derive macro hygiene, correct raw attribute handling, and st
 layout calculations. Added regression tests and formal verification to validate correctness and
 safety.
 """
+
+[[audits.zerocopy-derive]]
+who = "Imre Kis <imre.kis@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.8.63 -> 0.8.66"
+notes = "Fixes Unicode lint and private field exposure issues using fresh ASCII field markers."
