@@ -55,7 +55,7 @@ spin = { version = "0.12.3", default-features = false, features = [
   "spin_mutex",
 ] }
 uuid = { version = "1.29.0", default-features = false }
-zerocopy = { version = "0.8.63", features = ["derive"] }
+zerocopy = { version = "0.8.66", features = ["derive"] }
 
 [build-dependencies]
 rf-a-build = { version = "0.1.0", path = "rf-a-build" }
