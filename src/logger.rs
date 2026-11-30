@@ -93,7 +93,7 @@ impl<W: Write> LockedWriter<W> {
     }
 }
 
-impl<W: Send + Sync + Write> LogSink for LockedWriter<W> {
+impl<W: Send + Write> LogSink for LockedWriter<W> {
     fn write_fmt(&self, args: Arguments) {
         // Ignore errors.
         let _ = self.writer.lock().write_fmt(args);
