@@ -9,6 +9,8 @@
 
 extern crate alloc;
 
+#[path = "../../src/services/rmmd/arm_rmi.rs"]
+mod arm_rmi;
 mod exceptions;
 mod ffa;
 mod framework;

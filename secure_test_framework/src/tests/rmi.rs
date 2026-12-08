@@ -8,13 +8,13 @@
 
 use crate::framework::{TestResult, expect::expect_eq, normal_world_test};
 use crate::{
+    arm_rmi::{
+        RmiFuncId::{GranuleRangeDelegate, GranuleRangeUndelegate, Version},
+        RmiStatusCode,
+    },
     expect,
     framework::expect::fail,
     platform::{Platform, PlatformImpl},
-};
-use arm_rmi::{
-    RmiFuncId::{GranuleRangeDelegate, GranuleRangeUndelegate, Version},
-    RmiStatusCode,
 };
 use smccc::smc64;
 

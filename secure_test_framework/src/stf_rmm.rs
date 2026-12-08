@@ -9,6 +9,8 @@
 
 extern crate alloc;
 
+#[path = "../../src/services/rmmd/arm_rmi.rs"]
+mod arm_rmi;
 mod exceptions;
 mod ffa;
 mod framework;
@@ -28,11 +30,11 @@ use aarch64_paging::paging::PAGE_SIZE;
 #[cfg(not(feature = "test_rmm_fail"))]
 use aarch64_rt::set_exception_vector;
 use aarch64_rt::{enable_mmu, entry};
-use arm_rmi::{RmiFunction, RmiStatusCode};
 use log::{error, info};
 use smccc::{arch::error::NOT_SUPPORTED, psci, smc64};
 
 use crate::{
+    arm_rmi::{RmiFunction, RmiStatusCode},
     framework::{TestResult, expect::expect_eq},
     platform::{Platform, PlatformImpl, RMM_IDMAP},
     rmm::{RMM_BOOT_COMPLETE, RMM_RESERVE_MEMORY, RMM_RMI_REQ_COMPLETE, RmmCommandReturnCode},

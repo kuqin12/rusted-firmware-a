@@ -4,10 +4,7 @@
 
 //! Definitions for the Realm Management Interface based on document DEN0137 version 2.0-bet3.
 
-#![cfg_attr(not(test), no_std)]
-#![deny(clippy::undocumented_unsafe_blocks)]
-#![deny(unsafe_op_in_unsafe_fn)]
-#![deny(missing_docs)]
+#![allow(dead_code)]
 
 use num_enum::TryFromPrimitive;
 

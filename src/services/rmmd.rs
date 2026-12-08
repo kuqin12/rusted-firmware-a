@@ -4,10 +4,10 @@
 
 //! Arm CCA SMCs, for communication between RF-A and TF-RMM.
 
+mod arm_rmi;
 pub mod manifest;
 pub mod svc;
 
-use arm_rmi::RmiFuncId;
 use core::{
     cell::RefCell,
     marker::PhantomData,
@@ -27,6 +27,7 @@ use crate::{
     services::{
         Service, owns,
         rmmd::{
+            arm_rmi::RmiFuncId,
             manifest::RmmEl3Version,
             svc::{
                 EccCurve, Error, RmmAttestGetPlatTokenResponse, RmmAttestGetRealmKeyResponse,
