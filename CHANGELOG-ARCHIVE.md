@@ -1,4 +1,8 @@
-# Changelog
+# Changelog archive
+
+Rusted Firmware-A originally tracked releases for the entire repository, but now the project moved
+to crate-specific changelogs to support publishing individual crates on crates.io. This file
+contains the changelog of repository-wide Rusted Firmware-A releases (from `v0.1.0` up to `v0.3.0`).
 
 ## v0.3.0 (2026-09-30)
 
