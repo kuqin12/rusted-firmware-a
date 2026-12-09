@@ -1,16 +1,15 @@
 # Porting guide
 
 A platform or set of related platforms is implemented as a binary crate which depends on the
-`rf-a-core` and `rf-a-build` library crates. Reference implementations for the Arm Fixed Virtual Platform
-and QEMU are provided in the `rf-a-fvp` and `rf-a-qemu` crates respectively. This document gives an
-overview of how to implement your own platform.
+`rf-a-core` and `rf-a-build` library crates. Reference implementations for the Arm Fixed Virtual
+Platform and QEMU are provided in the `rf-a-fvp` and `rf-a-qemu` crates respectively. This document
+gives an overview of how to implement your own platform.
 
 ## Crate structure
 
-Create a new Rust binary crate for your platform. This can be anywhere, it doesn't need to be in the
-same directory as the core RF-A source. If you do want your platform to be in the core RF-A
-workspace then some extra configuration is required; this is
-[detailed below](#adding-a-platform-to-the-core-rf-a-workspace).
+Create a new Rust binary crate for your platform. If you are planning to upstream it, then this
+should live in a new repository separate from RF-A's, since the latter will only host development
+platforms.
 
 In the `Cargo.toml` of your new crate, add dependencies on the RF-A core crates:
 
@@ -240,22 +239,6 @@ TODO: explain `PsciPlatformImpl`.
 ## CPU operations and errata
 
 TODO: explain `define_cpu_ops!` and `define_errata_list!`.
-
-## Adding a platform to the core RF-A workspace
-
-If you want to include your platform in the core RF-A workspace as a reference platform, then you
-additionally need to:
-
-1. Add it to the `workspace.members` field of the top-level `Cargo.toml`.
-2. Refer to `rf-a-core` and `rf-a-build` as workspace dependencies rather than by version:
-
-```toml
-[dependencies]
-rf-a-core = { workspace = true, default-features = false }
-
-[build-dependencies]
-rf-a-build = { workspace = true }
-```
 
 ---
 
