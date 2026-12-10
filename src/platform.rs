@@ -107,7 +107,7 @@ pub unsafe trait Platform: Sized + Send + Sync {
     /// This may initialise the logger, if the UART or other resources it uses are included in the
     /// regions listed in `define_early_mapping!`.
     ///
-    /// arg0-arg3 are the first four function arguments passed to bl31_main.
+    /// arg0-arg3 are the values of x0-x3 passed to RF-A by the previous stage bootloader.
     fn init_with_early_mapping(_arg0: u64, _arg1: u64, _arg2: u64, _arg3: u64) {}
 
     /// Performs platform-specific initialisation. This will be called with the main pagetable
@@ -115,7 +115,7 @@ pub unsafe trait Platform: Sized + Send + Sync {
     ///
     /// This may initialise the logger, if `init_with_early_mapping` didn't already do so.
     ///
-    /// arg0-arg3 are the first four function arguments passed to bl31_main.
+    /// arg0-arg3 are the values of x0-x3 passed to RF-A by the previous stage bootloader.
     fn init(_arg0: u64, _arg1: u64, _arg2: u64, _arg3: u64) {}
 
     /// Maps device memory and any other regions specific to the platform, before the MMU is
