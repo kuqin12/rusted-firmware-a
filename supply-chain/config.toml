@@ -17,7 +17,11 @@ ub-risk-2-thorough = "ub-risk-2-thorough"
 ub-risk-3 = "ub-risk-3"
 ub-risk-4 = "ub-risk-4"
 
+[policy.rf-a-build]
+audit-as-crates-io = false
+
 [policy.rf-a-core]
+audit-as-crates-io = false
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
 
 [policy.rf-a-secure-test-framework]
