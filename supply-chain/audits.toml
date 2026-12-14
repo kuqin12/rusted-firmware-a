@@ -717,6 +717,18 @@ Updates changelog and dependency versions.
 Adds example code for the newly supported registers.
 """
 
+[[audits.arm-sysregs]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Only contains new example code, and imports new modules in dependencies."
+
+[[audits.arm-sysregs]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Converts to workspace, and bumps version."
+
 [[audits.arm-sysregs-aarch32]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
@@ -738,6 +750,18 @@ who = "Baltazár Radics <baltazar.radics@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
 delta = "0.5.1 -> 0.5.2"
 notes = "Updates dependencies, fixes clippy warnings."
+
+[[audits.arm-sysregs-aarch32]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "The change introduces type aliasing between aarch32 registers, reducing the amount of generated types."
+
+[[audits.arm-sysregs-aarch32]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Only contains Cargo.toml changes."
 
 [[audits.arm-sysregs-common]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
@@ -763,6 +787,18 @@ Updates dependencies, fixes clippy warnings.
 Adds a helper for decoding ESR_ELx.ISS for sysreg traps.
 """
 
+[[audits.arm-sysregs-common]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Adds types for AArch32 and AArch64 sysreg opcodes."
+
+[[audits.arm-sysregs-common]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Only contains Cargo.toml changes."
+
 [[audits.arm-sysregs-el0]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
@@ -783,6 +819,18 @@ who = "Baltazár Radics <baltazar.radics@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
 delta = "0.5.1 -> 0.5.2"
 notes = "Updates dependencies, fixes clippy warnings."
+
+[[audits.arm-sysregs-el0]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Contains generated opcodes for EL0 registers."
+
+[[audits.arm-sysregs-el0]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Adds new registers, and has Cargo.toml changes."
 
 [[audits.arm-sysregs-el1]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
@@ -809,6 +857,18 @@ Adds 2 new registers and checker functions for several features.
 Adds a helper for decoding ESR_ELx.ISS for sysreg traps.
 """
 
+[[audits.arm-sysregs-el1]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Adds new registers, and generated opcodes for EL1 sysregs."
+
+[[audits.arm-sysregs-el1]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Only contains Cargo.toml changes."
+
 [[audits.arm-sysregs-el2]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
@@ -831,6 +891,18 @@ Adds 4 new registers and checker functions for several features.
 Adds a helper for decoding ESR_ELx.ISS for sysreg traps.
 """
 
+[[audits.arm-sysregs-el2]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Adds opcodes for EL2 sysregs."
+
+[[audits.arm-sysregs-el2]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Only contains Cargo.toml changes."
+
 [[audits.arm-sysregs-el3]]
 who = "Gergely Bálint <gergely.balint@arm.com>"
 criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
@@ -851,6 +923,18 @@ notes = """
 Updates dependencies, fixes clippy warnings.
 Adds a new register and a helper for decoding ESR_ELx.ISS for sysreg traps.
 """
+
+[[audits.arm-sysregs-el3]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.5.2 -> 0.6.0"
+notes = "Adds opcodes for EL3 sysregs."
+
+[[audits.arm-sysregs-el3]]
+who = "Gergely Balint <gergely.balint@arm.com>"
+criteria = ["safe-to-deploy", "does-not-implement-crypto", "ub-risk-2"]
+delta = "0.6.0 -> 0.6.1"
+notes = "Only contains Cargo.toml changes."
 
 [[audits.arm-tzc]]
 who = "Andrew Walbran <qwandor@google.com>"
