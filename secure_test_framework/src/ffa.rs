@@ -299,7 +299,11 @@ pub fn el3_intr_handle() -> Result<Interface, Error> {
 
 pub fn call(interface: Interface) -> Result<Interface, Error> {
     let regs = call_raw(interface);
+<<<<<<< HEAD
     Interface::try_from(&regs[..])
+=======
+    Interface::try_from(&regs)
+>>>>>>> 96f590c (temporarily move to local patch)
 }
 
 fn call_raw(interface: Interface) -> [u64; 18] {

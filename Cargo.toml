@@ -98,3 +98,6 @@ default-target = "aarch64-unknown-none-softfloat"
 targets = []
 features = ["pauth", "rme", "sel2"]
 rustdoc-args = ["--cfg", "docsrs"]
+
+[patch.crates-io]
+arm-ffa = { path = "/home/kuqin/arm-ffa" }

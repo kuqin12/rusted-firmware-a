@@ -32,8 +32,6 @@ dependencies = [
 [[package]]
 name = "arm-ffa"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0465aca7c0cc9a92c1461cec68b24312fae5ca82a7eb4336236a2dcda56b92f6"
 dependencies = [
  "num_enum",
  "thiserror",
